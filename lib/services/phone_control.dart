@@ -131,6 +131,9 @@ class PhoneControl {
   Future<bool> keepAliveStart() => _ask('keepAliveStart');
   Future<bool> keepAliveStop() => _ask('keepAliveStop');
 
+  /// Chhota "ting": ab bolo.
+  Future<bool> beep() => _ask('beep');
+
   Future<bool> wakeStop() => _ask('wakeStop');
   Future<bool> wakePause() => _ask('wakePause');
   Future<bool> wakeResume() => _ask('wakeResume');

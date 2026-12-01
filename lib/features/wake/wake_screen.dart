@@ -25,6 +25,8 @@ class _WakeScreenState extends State<WakeScreen> {
   String _status = 'off';
   String _heard = '';
   bool _free = false;
+  bool _greet = true;
+  final _nick = TextEditingController();
   Timer? _poll;
 
   @override
@@ -45,6 +47,12 @@ class _WakeScreenState extends State<WakeScreen> {
     _settings.getWakePhrasesText().then((v) {
       if (mounted) _phrases.text = v;
     });
+    _settings.getWakeGreetOn().then((v) {
+      if (mounted) setState(() => _greet = v);
+    });
+    _settings.getWakeNick().then((v) {
+      if (mounted) _nick.text = v;
+    });
     _settings.getWakeFree().then((v) {
       if (mounted) setState(() => _free = v);
     });
@@ -64,6 +72,7 @@ class _WakeScreenState extends State<WakeScreen> {
   void dispose() {
     _poll?.cancel();
     _phrases.dispose();
+    _nick.dispose();
     super.dispose();
   }
 
@@ -250,6 +259,27 @@ class _WakeScreenState extends State<WakeScreen> {
               ),
             ),
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Jaagte hi greeting bolo'),
+            subtitle: const Text(
+                '"Good morning/afternoon/evening boss" jaisa, turant beep ke saath.'),
+            value: _greet,
+            onChanged: (v) async {
+              await _settings.setWakeGreetOn(v);
+              setState(() => _greet = v);
+            },
+          ),
+          if (_greet)
+            TextField(
+              controller: _nick,
+              onChanged: _settings.setWakeNick,
+              decoration: InputDecoration(
+                labelText: 'Bulane ke naam (comma se alag)',
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
           _label('WAKE SHABD · comma se alag'),
           TextField(
             controller: _phrases,

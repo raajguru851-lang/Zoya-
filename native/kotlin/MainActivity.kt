@@ -200,6 +200,16 @@ class MainActivity : FlutterActivity() {
                         SaraNotificationListener.clearLog(this)
                         result.success(true)
                     }
+                    "beep" -> {
+                        try {
+                            val tg = android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 90)
+                            tg.startTone(android.media.ToneGenerator.TONE_PROP_PROMPT, 120)
+                            android.os.Handler(android.os.Looper.getMainLooper())
+                                .postDelayed({ try { tg.release() } catch (e: Exception) {} }, 400)
+                        } catch (e: Exception) {
+                        }
+                        result.success(true)
+                    }
                     "refreshBorder" -> {
                         svc?.refreshBorder()
                         result.success(svc != null)

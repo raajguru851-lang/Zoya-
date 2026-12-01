@@ -185,4 +185,22 @@ class SettingsService {
       (await _pp).getString('auto_tone') ??
       'Dosti bhare, chhote aur natural andaaz me';
   Future<void> setAutoTone(String v) async => (await _pp).setString('auto_tone', v);
+
+  /// Jaagte hi greeting (Good morning/afternoon/evening ...) bolo.
+  Future<bool> getWakeGreetOn() async =>
+      (await SharedPreferences.getInstance()).getBool('wake_greet_on') ?? true;
+  Future<void> setWakeGreetOn(bool v) async =>
+      (await SharedPreferences.getInstance()).setBool('wake_greet_on', v);
+
+  Future<String> getWakeNick() async =>
+      (await SharedPreferences.getInstance()).getString('wake_nick') ??
+      'boss baby bbu';
+  Future<void> setWakeNick(String v) async =>
+      (await SharedPreferences.getInstance()).setString('wake_nick', v.trim());
+
+  /// Greeting me bulane ke naam (comma ya space se alag), ek randomly chuna jata hai.
+  Future<String> getWakeNick() async =>
+      (await SharedPreferences.getInstance()).getString('wake_nick') ?? 'boss, baby, bbu';
+  Future<void> setWakeNick(String v) async =>
+      (await SharedPreferences.getInstance()).setString('wake_nick', v.trim());
 }

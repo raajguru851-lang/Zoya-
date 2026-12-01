@@ -121,6 +121,10 @@ class WakeService {
     };
     live.onSleep = _sleep;
     live.enableSleepTool = true;
+    // Greeting speaker se bajti hai, uske dauran mic ki awaaz mat bhejo.
+    live.greetGuardUntil = await _settings.getWakeGreetOn()
+        ? DateTime.now().add(const Duration(milliseconds: 2200))
+        : DateTime.fromMillisecondsSinceEpoch(0);
     live.bargeIn = await _pc.hasHeadphones();
 
     _log('Session shuru kar rahi hai');

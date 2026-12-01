@@ -10,7 +10,13 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.Bundle
 import android.os.Looper
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.speech.tts.TextToSpeech
+import java.util.Calendar
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
@@ -78,6 +84,8 @@ class ZoyaForegroundService : Service(), RecognitionListener {
         return g.toList()
     }
     private var triggered = false
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
     private var wantListening = false
 
     private val safety = Runnable { if (triggered) resume() }
@@ -117,6 +125,7 @@ class ZoyaForegroundService : Service(), RecognitionListener {
             free = prefs.getBoolean("free", true)
         }
 
+        initTts()
         rebuildAndListen()
         return START_STICKY
     }
@@ -262,10 +271,52 @@ class ZoyaForegroundService : Service(), RecognitionListener {
         return free && strictNames.any { t.contains(it) }
     }
 
+    private fun initTts() {
+        if (tts != null) return
+        tts = TextToSpeech(this) { st ->
+            ttsReady = (st == TextToSpeech.SUCCESS)
+            if (ttsReady) {
+                try { tts?.setLanguage(Locale("en", "IN")) } catch (e: Exception) {}
+            }
+        }
+    }
+
+    /** Jaagte hi turant: chhota beep aur samay ke hisaab se greeting. */
+    private fun chimeAndGreet() {
+        try {
+            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
+            tg.startTone(ToneGenerator.TONE_PROP_ACK, 150)
+            handler.postDelayed({ try { tg.release() } catch (e: Exception) {} }, 500)
+        } catch (e: Exception) {
+        }
+        val p = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        if (!p.getBoolean("flutter.wake_greet_on", true)) return
+        val nick = (p.getString("flutter.wake_nick", "boss baby bbu") ?: "").trim()
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hello = when {
+            h in 5..11 -> "Good morning"
+            h in 12..16 -> "Good afternoon"
+            h in 17..20 -> "Good evening"
+            else -> "Hello"
+        }
+        val names = nick.split(",", " ").map { it.trim() }.filter { it.isNotEmpty() }
+        val who = names.randomOrNull()
+        val text = if (who == null) hello else "$hello $who"
+        val t = tts ?: return
+        if (!ttsReady) return
+        val params = Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+        }
+        handler.postDelayed({
+            try { t.speak(text, TextToSpeech.QUEUE_FLUSH, params, "greet") } catch (e: Exception) {}
+        }, 250)
+    }
+
     private fun trigger() {
         triggered = true
         stopListening()
         status = "awake"
+        chimeAndGreet()
         WakeBridge.fire(this)
         // Dart jawab na de to 8 second baad wapas sunna shuru
         handler.postDelayed(safety, 8000)
@@ -286,6 +337,8 @@ class ZoyaForegroundService : Service(), RecognitionListener {
         stopListening()
         try { recognizer?.close() } catch (e: Exception) {}
         try { model?.close() } catch (e: Exception) {}
+        try { tts?.stop(); tts?.shutdown() } catch (e: Exception) {}
+        tts = null
         recognizer = null
         model = null
         status = "off"

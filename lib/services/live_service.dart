@@ -30,6 +30,10 @@ class LiveService {
 
   bool _active = false;
   bool _setupDone = false;
+
+  /// Is waqt tak mic ki awaaz mat bhejo (jaagne ki greeting speaker se bajti hai).
+  DateTime greetGuardUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  final List<String> _pendingAudio = [];
   bool _playerStarted = false;
   bool _flushing = false;
   bool _dropAudio = false;
@@ -78,7 +82,8 @@ class LiveService {
     }
 
     // App se bahar jaane par bhi bolna aur sunna chalta rahe.
-    await _pc.keepAliveStart();
+    // (intezaar nahi karte, taaki shuruaat tez ho)
+    _pc.keepAliveStart();
 
     final mode = Modes.byId(await _settings.getMode());
     final memBlock = await _mem.promptBlock(recentLines: 10);
@@ -102,7 +107,7 @@ class LiveService {
         '${memBlock.isEmpty ? '' : '\n\n$memBlock'}';
 
     try {
-      await FlutterPcmSound.setup(sampleRate: 24000, channelCount: 1);
+      final playerReady = FlutterPcmSound.setup(sampleRate: 24000, channelCount: 1);
 
       final uri = Uri.parse(
         'wss://generativelanguage.googleapis.com/ws/'
@@ -111,7 +116,8 @@ class LiveService {
       );
       final ch = WebSocketChannel.connect(uri);
       _channel = ch;
-      await ch.ready;
+      // speaker aur connection ek saath taiyar hon
+      await Future.wait<void>([playerReady, ch.ready]);
 
       _wsSub = ch.stream.listen(
         _onMessage,
@@ -167,7 +173,12 @@ class LiveService {
 
       if (data.containsKey('setupComplete')) {
         _setupDone = true;
-        await _startMic();
+        // setup ke dauran jo awaaz jama hui, wo bhej do
+        for (final m in _pendingAudio) {
+          _channel?.sink.add(m);
+        }
+        _pendingAudio.clear();
+        onState?.call(LiveState.listening);
         return;
       }
 
@@ -265,22 +276,29 @@ class LiveService {
       autoGain: true,
     ));
     _micSub = stream.listen((Uint8List chunk) {
-      if (!_setupDone || !_active) return;
+      if (!_active) return;
+      if (!bargeIn && DateTime.now().isBefore(greetGuardUntil)) return;
       if (!bargeIn) {
         // Sara bol rahi ho to mic band rakho (apni awaaz na sune).
         final until = _speakUntil.add(const Duration(milliseconds: 700));
         if (DateTime.now().isBefore(until)) return;
       }
-      _channel?.sink.add(jsonEncode({
+      final msg = jsonEncode({
         'realtimeInput': {
           'audio': {
             'data': base64Encode(chunk),
             'mimeType': 'audio/pcm;rate=16000',
           }
         }
-      }));
+      });
+      if (!_setupDone) {
+        // connection abhi taiyar ho rahi hai: awaaz jama karo
+        _pendingAudio.add(msg);
+        if (_pendingAudio.length > 60) _pendingAudio.removeAt(0);
+        return;
+      }
+      _channel?.sink.add(msg);
     });
-    onState?.call(LiveState.listening);
   }
 
   Future<void> _playChunk(Uint8List bytes) async {
