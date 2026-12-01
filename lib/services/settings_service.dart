@@ -197,10 +197,4 @@ class SettingsService {
       'boss baby bbu';
   Future<void> setWakeNick(String v) async =>
       (await SharedPreferences.getInstance()).setString('wake_nick', v.trim());
-
-  /// Greeting me bulane ke naam (comma ya space se alag), ek randomly chuna jata hai.
-  Future<String> getWakeNick() async =>
-      (await SharedPreferences.getInstance()).getString('wake_nick') ?? 'boss, baby, bbu';
-  Future<void> setWakeNick(String v) async =>
-      (await SharedPreferences.getInstance()).setString('wake_nick', v.trim());
 }
